@@ -2,12 +2,12 @@ import torch
 import torch.nn.functional as F
 import math
 from tokenizers import Tokenizer
+from tqdm import tqdm
 
 import model
 from model import GPTLanguageModel
 from config import *
-
-from Tokenizer.character_level_tokenizer import (build_tokenizer, encode, decode, save_tokenizer)
+# from bpe_tokenizer import encode, decode
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
 
@@ -31,27 +31,38 @@ vocab_size = tokenizer.get_vocab_size()
 print("Tokenizer Loaded")
 print("Vocabulary Size : ", tokenizer.get_vocab_size())
 
-
 def encode(text):
-
     return tokenizer.encode(text).ids
 
-
 def decode(token_ids):
-
     return tokenizer.decode(token_ids)
-
-print("Tokenization Completed")
 
 # ===================================Dataset Preparation===================================
 
-print("Splitting Data")
 # Train-validation split
-data = torch.tensor(encode(text), dtype = torch.long)
-split_index = int(split_ratio*len(data))
+# data = torch.tensor(encode(text), dtype = torch.long)
 
-train_data = data[:split_index]
-val_data = data[split_index:]
+print("Tokenization Started...")
+
+chunk_size = 1000000
+tokens = []
+
+chunks = range(0, len(text), chunk_size)
+
+for i in tqdm(chunks, desc="Tokenizing Dataset", unit="chunk"):
+    chunk = text[i:i + chunk_size]
+
+    encoded = tokenizer.encode(chunk).ids
+    tokens.extend(encoded)
+
+tokens = torch.tensor(tokens)
+
+print("Tokenization Completed")
+
+print("Splitting Data...")
+split_index = int(split_ratio*len(tokens))
+train_data = tokens[:split_index]
+val_data = tokens[split_index:]
 
 # Creating Batches
 def get_batch(split):
@@ -59,6 +70,8 @@ def get_batch(split):
     ix = torch.randint(len(data) - block_size - 1, (batch_size, ))
     x = torch.stack([data[i : i+block_size] for i in ix])
     y = torch.stack([data[i+1 : i+block_size+1] for i in ix])
+    # print("Maximum token ID:", data.max().item())
+    # print("Minimum token ID:", data.min().item())
     x = x.to(device)
     y = y.to(device)
     return x,y # Dimension : (batch_size, block_size) 
@@ -93,8 +106,9 @@ def lr_lambda(step):
 
 # ====================================Training-Loop========================================
 
-print("Loading Model")
+print("Loading Model...")
 model = GPTLanguageModel(vocab_size, embedding, block_size, n_layers, n_heads, p_dropout).to(device)
+
 optimizer = torch.optim.AdamW(model.parameters(), lr = learning_rate, weight_decay = weight_decay)
 scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer,lr_lambda)
 
@@ -103,7 +117,8 @@ scaler = torch.amp.GradScaler("cuda")
 
 print("Number of Parameters =",sum(p.numel() for p in model.parameters()))
 print("Model parameter dtype : ", next(model.parameters()).dtype)
-print("Training Started ...")
+print("Training Started...")
+
 for i in range(epochs + 1):
 
     if i % 500 == 0:
@@ -125,15 +140,18 @@ for i in range(epochs + 1):
 
 
     # Getting training batch
-    x, targets = get_batch('train')
-
     optimizer.zero_grad(set_to_none=True)
 
-    with torch.autocast(device_type="cuda", dtype=torch.float16):
-        logits, loss = model(x, targets)
+    for micro_step in range(micro_steps):
+        x, targets = get_batch('train')
 
-    # Scaled Backpropagation
-    scaler.scale(loss).backward()
+
+        with torch.autocast(device_type="cuda", dtype=torch.float16):
+            logits, loss = model(x, targets)
+
+        # Scaled Backpropagation
+        scaler.scale(loss).backward()
+    # Micro step should end here
 
     # Unscaling gradients
     scaler.unscale_(optimizer)

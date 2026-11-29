@@ -36,8 +36,7 @@ def train_tokenizer(file_path):
 
 # Encoder
 def encode(text):
-    output = tokenizer.encode(text)
-    return output.ids
+    return tokenizer.encode(text).ids
 
 # Decoder
 def decode(token_ids):

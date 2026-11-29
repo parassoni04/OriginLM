@@ -1,11 +1,12 @@
 import torch
 
-batch_size = 32
+batch_size = 8
+micro_steps = 4
 block_size = 512
 embedding = 256
 n_heads = 8
 n_layers = 8
-head_size = embedding / n_heads
+head_size = embedding // n_heads
 hidden_dim = embedding * 4
 learning_rate = 0.0003
 min_lr = 0.00003

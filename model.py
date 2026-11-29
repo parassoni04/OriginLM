@@ -1,23 +1,22 @@
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-# from config import *
 device = "cuda" if torch.cuda.is_available() else "cpu"
 
 # =================================self-Attention==========================================
 
 class Head(nn.Module):
-    def __init__(self, embedding, block_size, head_size, p_dropout):
+    def __init__(self, embedding, block_size, n_heads, p_dropout):
 
         super().__init__()
 
-        self.key = nn.Linear(embedding, head_size, bias = False)
-        self.query = nn.Linear(embedding, head_size, bias = False)
-        self.value = nn.Linear(embedding, head_size, bias = False)
+        self.key = nn.Linear(embedding, embedding // n_heads, bias = False)
+        self.query = nn.Linear(embedding, embedding // n_heads, bias = False)
+        self.value = nn.Linear(embedding, embedding // n_heads, bias = False)
 
         self.register_buffer('tril', torch.tril(torch.ones(block_size, block_size)))
 
-        self.head = head_size
+        self.head = embedding // n_heads
 
         self.dropout = nn.Dropout(p_dropout)
 
@@ -58,14 +57,13 @@ class MultiHeadAttention(nn.Module):
 
         super().__init__()
 
-        head_size = embedding // n_heads
-
         self.head = nn.ModuleList([
-            Head(embedding, head_size, block_size, p_dropout)
+            Head(embedding, block_size, n_heads, p_dropout)
             for _ in range(n_heads)
         ])
 
-        self.projection = nn.Linear(n_heads * head_size, embedding)
+        
+        self.projection = nn.Linear(embedding, embedding)
 
         self.dropout = nn.Dropout(p_dropout)
 
@@ -91,12 +89,10 @@ class FeedForwardNetwork(nn.Module):
 
         super().__init__()
 
-        hidden_dim = 4 * embedding
-
         self.network = nn.Sequential(
-            nn.Linear(embedding, hidden_dim),
+            nn.Linear(embedding, 4 * embedding),
             nn.GELU(),
-            nn.Linear(hidden_dim, embedding),
+            nn.Linear(4 * embedding, embedding),
             nn.Dropout(p_dropout)
         )
 
@@ -112,13 +108,13 @@ class Block(nn.Module):
 
         super().__init__()
 
-        head_size = embedding // n_heads
+        # head_size = embedding // n_heads
 
         # Multihead Attention
         self.sa = MultiHeadAttention(
-            n_heads,
             embedding,
             block_size,
+            n_heads,
             p_dropout
         )
 
@@ -179,6 +175,9 @@ class GPTLanguageModel(nn.Module):
 
         # Final Normalization
         x = self.ln_f(x)
+
+        # Final Layer
+        logits = self.lm_head(x) # (B, T, vocab_size)
 
         # Generate Logits
         if targets == None:

@@ -26,7 +26,7 @@ def decode(token_ids):
 
 # Load checkpoint
 parameters = torch.load(
-    'saved_parameters/checkpoint2500.pth',
+    'saved_parameters/gpt_final_6M_1.29.pth',
     map_location=device,
     weights_only=True
 )

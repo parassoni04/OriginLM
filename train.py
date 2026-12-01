@@ -21,7 +21,7 @@ print('Size of data : ', len(text)/1e6,'M')
 n = int(len(text)/3)
 text = text[:n]
 print('Dataset Shinked')
-print(f"Size of Data : {len(text)/1e6}M")
+print(f"Size of Data : {len(text)/1e6} M")
 
 # build_tokenizer(text)
 tokenizer = Tokenizer.from_file("Tokenizer/bpetokenizer.json")
@@ -115,15 +115,15 @@ scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer,lr_lambda)
 # Scaler
 scaler = torch.amp.GradScaler("cuda")
 
-print("Number of Parameters =",sum(p.numel() for p in model.parameters()))
+print("Number of Parameters =",(sum(p.numel() for p in model.parameters()))/1000000, "M")
 print("Model parameter dtype : ", next(model.parameters()).dtype)
 print("Training Started...")
 
-for i in range(epochs + 1):
+for i in tqdm(range(epochs + 1), desc = "Training Progress : ", unit = "iterations"):
 
     if i % 500 == 0:
             losses = estimate_loss()
-            print(f"For {i:4d}th iteration, Learning Rate : {optimizer.param_groups[0]['lr']:.2e}, Training Loss : {losses['train']:.4f}, Validation Loss : {losses['val']:.4f}")
+            tqdm.write(f"For {i:4d}th iteration, Learning Rate : {optimizer.param_groups[0]['lr']:.2e}, Training Loss : {losses['train']:.4f}, Validation Loss : {losses['val']:.4f}")
 
             torch.save({
                 'model_state_dict': model.state_dict(),

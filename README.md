@@ -1,4 +1,4 @@
-# GPT Language Model – A Decoder-Only Transformer Built from Scratch
+# OriginLM – A Decoder-Only Transformer Built from Scratch
 
 A GPT-style autoregressive language model implemented and trained from scratch using **PyTorch**. This project explores the fundamental architecture and training techniques behind modern Large Language Models (LLMs), including Transformer blocks, causal self-attention, Byte Pair Encoding (BPE), mixed-precision training and autoregressive text generation.
 
@@ -207,6 +207,8 @@ python generate.py
 Refer to the configuration and script files for additional settings.
 
 ---
+
+> **Project History:** This project was originally developed as *Shakespeare-GPT*, a character-level language model trained on Shakespeare's works. It has since evolved into a more general GPT-style language model, incorporating BPE tokenization, a larger training corpus and an improved Transformer architecture.
 
 ## Current Limitations
 

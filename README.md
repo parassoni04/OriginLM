@@ -1,205 +1,241 @@
-<<<<<<< HEAD
-# Shakespeare GPT
+# GPT Language Model – A Decoder-Only Transformer Built from Scratch
 
-A character-level GPT-style language model implemented from scratch
-using **PyTorch**, trained on Shakespeare's works.
+A GPT-style autoregressive language model implemented and trained from scratch using **PyTorch**. This project explores the fundamental architecture and training techniques behind modern Large Language Models (LLMs), including Transformer blocks, causal self-attention, Byte Pair Encoding (BPE), mixed-precision training and autoregressive text generation.
 
-The project explores the core components behind decoder-only Transformer
-language models: tokenization, causal self-attention, positional
-embeddings, feed-forward networks, training, and autoregressive text
-generation.
+The model is trained on a custom text corpus without relying on pretrained model weights.
 
-> **Project status:** Experimental. The model can generate
-> Shakespeare-like text, but its output is not expected to be coherent
-> or historically accurate.
+---
 
-## Features
+## Project Overview
 
--   Character-level tokenizer built from the training corpus
--   Decoder-only Transformer architecture
--   Causal (masked) self-attention
--   Multi-head attention
--   Positional embeddings
--   Feed-forward networks and residual connections
--   Training and validation loss evaluation
--   Autoregressive text generation with temperature sampling
--   Separate training and inference scripts
+The objective of this project is to understand and implement the core components of a GPT-style language model, starting from tokenization and data preprocessing to model training and text generation.
 
-## Project Structure
+The project features a custom decoder-only Transformer architecture with multiple Transformer blocks, multi-head causal self-attention, feed-forward networks, residual connections and layer normalization.
 
-``` text
-shakespeare-gpt/
-├── config.py             # Model and training configuration
-├── tokenizer.py          # Character-level tokenizer
-├── model.py              # GPT and Transformer components
-├── train.py              # Dataset preparation and training loop
-├── generate.py           # Load a checkpoint and generate text
-├── input.txt             # Training corpus (if included)
-├── tokenizer.json        # Saved character-to-index mapping
-├── saved_parameters/     # Model checkpoints (not committed to Git)
-├── requirements.txt
-├── .gitignore
-└── README.md
-```
+A Byte Pair Encoding tokenizer is used to convert raw text into token IDs, allowing the model to learn and generate text at the subword level.
 
-## Model Overview
+The training pipeline also incorporates memory and computational optimizations to make training feasible on consumer-grade GPU hardware.
 
-This project uses a **character-level** language model. Each unique
-character in the training corpus is assigned an integer ID. The model
-learns to predict the next character based on the preceding context.
+## Architecture
 
-The architecture follows the decoder-only Transformer design:
+The model follows the decoder-only Transformer architecture introduced in the GPT family of language models.
 
-1.  Token embeddings convert character IDs into vectors.
-2.  Positional embeddings provide information about token positions.
-3.  Transformer blocks process the sequence using causal self-attention
-    and feed-forward layers.
-4.  A language-model head produces logits for the next-character
-    prediction task.
-5.  During generation, the model repeatedly samples the next character
-    and appends it to the context.
+### Core Components
 
-### Experiment Configuration
+- **Token Embeddings:** Converts token IDs into dense vector representations.
+- **Positional Embeddings:** Provides positional information to token representations.
+- **Multi-Head Causal Self-Attention:** Allows tokens to attend to previous tokens while preventing access to future tokens.
+- **Feed-Forward Networks:** Processes learned representations through nonlinear transformations.
+- **Residual Connections:** Helps maintain information flow throughout the network.
+- **Layer Normalization:** Stabilizes training and improves optimization.
+- **Language Modeling Head:** Projects hidden representations into vocabulary-sized logits for next-token prediction.
 
-The following are the configuration values used in the reported
-experiment. Confirm them against `config.py` before publishing changes
-to the experiment.
+### Model Configuration
 
-  Setting                                          Value
-  ------------------------------- ----------------------
-  Tokenization                           Character-level
-  Vocabulary size                                     65
-  Training corpus size              1,115,394 characters
-  Train/validation split                       90% / 10%
-  Batch size                                          64
-  Context length (`block_size`)                      256
-  Embedding dimension                                384
-  Attention heads                                      6
-  Transformer layers                                   6
-  Learning rate                                   0.0003
-  Minimum learning rate                          0.00003
-  Warmup steps                                       200
-  Parameter Count                         10788929 ~ 10M
+| Hyperparameter | Value |
+|---|---:|
+| Total Parameters | 10.11 Million |
+| Vocabulary Size | 1,000 |
+| Embedding Dimension | 256 |
+| Transformer Layers | 8 |
+| Attention Heads | 8 |
+| Head Dimension | 32 |
+| Feed-Forward Dimension | 1,024 |
+| Context Length | 512 |
+| Dropout | 0.1 |
+| Weight Decay | 0.05 |
 
+---
 
-## Results
+## Tokenization
 
-In one reported training run, the losses were approximately:
+The project uses **Byte Pair Encoding (BPE)** for subword tokenization through the Hugging Face Tokenizers library.
 
-  Metric              Loss
-  ----------------- ------
-  Training loss       1.29
-  Validation loss     1.50
+Unlike character-level tokenization, BPE learns frequently occurring character sequences and represents them as individual tokens.
 
-The validation loss began increasing while training loss continued to
-improve, indicating overfitting. These figures are from an experimental
-run and may change as the architecture and training process are
-improved.
+This provides a more compact representation of text and allows the model to learn meaningful subword patterns.
 
-## Installation
+Key details:
 
-Clone the repository:
+- BPE-based tokenizer.
+- Vocabulary size of 1,000 tokens.
+- Tokenization using the Hugging Face Tokenizers library.
+- Consistent tokenizer usage during training and inference.
 
-``` bash
-git clone https://github.com/parassoni04/Shakespeare-GPT.git
-cd Shakespeare-GPT
-```
+## Data Processing Pipeline
 
-Create and activate a virtual environment (recommended):
+The training pipeline includes several preprocessing stages:
 
-``` bash
-python -m venv venv
-```
+1. Loading the raw text corpus.
+2. Cleaning and preprocessing the dataset.
+3. Tokenizing the text using the trained BPE tokenizer.
+4. Converting text into numerical token IDs.
+5. Splitting the tokenized data into training and validation sets.
 
-On Windows:
+The current dataset contains approximately 521 MB of raw text, which was reduced to approximately 173.7 MB after preprocessing.
 
-``` bash
-venv\Scripts\activate
-```
+The dataset is divided using a 90:10 training-validation split.
 
-On macOS/Linux:
+## Training Pipeline
 
-``` bash
-source venv/bin/activate
-```
+The model is trained using next-token prediction with Cross-Entropy Loss.
 
-Install dependencies:
+Given a sequence of tokens, the model learns to predict the next token based on the preceding context.
 
-``` bash
-pip install -r requirements.txt
-```
+### Optimization Techniques
 
-## Training
+Several techniques were incorporated to improve training efficiency and GPU memory utilization:
 
-Make sure the training corpus is available at the path expected by
-`train.py`. Then run:
+- **AdamW Optimizer:** Used for parameter optimization with weight decay.
+- **Learning Rate Scheduling:** Gradually adjusts the learning rate during training.
+- **Automatic Mixed Precision (AMP):** Uses FP16 computations where appropriate to improve computational efficiency.
+- **Gradient Scaling:** Helps maintain numerical stability during FP16 training.
+- **Gradient Accumulation:** Accumulates gradients across multiple smaller batches to achieve a larger effective batch size.
+- **Dropout:** Helps reduce overfitting.
+- **Gradient Clipping:** Restricts excessively large gradients during optimization.
 
-``` bash
-python train.py
-```
+### Training Configuration
 
-The training script should save the tokenizer and model checkpoint.
-Check the paths configured in `config.py` or `train.py`.
+| Parameter | Value |
+|---|---:|
+| Optimizer | AdamW |
+| Initial Learning Rate | 0.0003 |
+| Minimum Learning Rate | 0.00003 |
+| Warmup Steps | 200 |
+| Training Iterations | 10,000 |
+| Micro Batch Size | 8 |
+| Gradient Accumulation Steps | 4 |
+| Effective Batch Size | 32 |
+| Weight Decay | 0.05 |
+| Dropout | 0.1 |
+| Training Precision | FP16 AMP |
+| Data Split | 90:10 |
+
+---
+
+## Training Results
+
+The latest training experiment achieved the following results:
+
+| Metric | Result |
+|---|---:|
+| Model Parameters | 10.11 Million |
+| Training Iterations | 10,000 |
+| Final Training Loss | 1.2863 |
+| Final Validation Loss | **1.2839** |
+| Training Duration | Approximately 2 hours 59 minutes |
+
+The close relationship between training and validation loss indicates that the model generalizes reasonably well on the held-out validation dataset.
+
+### Training Observations
+
+During training, the model progressively learned statistical patterns, sentence structures, punctuation, numerical expressions and relationships between frequently occurring tokens.
+
+The generated samples demonstrate recognizable language patterns, although semantic coherence and long-range contextual consistency remain areas for improvement.
+
+---
 
 ## Text Generation
 
-After training, run:
+The model supports autoregressive text generation.
 
-``` bash
+Starting from an initial prompt, it repeatedly predicts the next token and appends it to the existing sequence.
+
+The generation process supports temperature-based sampling to control the randomness and diversity of generated text.
+
+Example generation settings:
+
+```python
+temperature = 0.8
+```
+
+The model can generate text based on learned patterns from its training corpus.
+
+See the generated samples in the repository's screenshots and examples.
+
+---
+
+## Technologies Used
+
+| Technology | Purpose |
+|---|---|
+| Python | Primary programming language |
+| PyTorch | Deep Learning framework |
+| Hugging Face Tokenizers | BPE tokenization |
+| NumPy | Numerical operations and data processing |
+| tqdm | Training and preprocessing progress bars |
+| CUDA | GPU acceleration |
+
+---
+
+## Installation and Usage
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/parassoni04/Shakespeare-GPT.git
+
+cd Shakespeare-GPT
+```
+
+### 2. Install dependencies
+
+```bash
+pip install torch tokenizers numpy tqdm
+```
+
+Install a CUDA-enabled PyTorch build compatible with your GPU and CUDA environment.
+
+### 3. Prepare the dataset
+
+Place your training corpus in the appropriate input directory and configure the dataset path in the training script.
+
+Ensure that the tokenizer vocabulary and model vocabulary configurations match.
+
+### 4. Train the model
+
+```bash
+python train.py
+```
+
+### 5. Generate text
+
+```bash
 python generate.py
 ```
 
-Enter a starting prompt when requested. The generation script loads the
-saved tokenizer and model checkpoint, then generates text from the
-prompt.
+Refer to the configuration and script files for additional settings.
 
-If you download or use a checkpoint separately, make sure it was created
-with the same model configuration and tokenizer mapping used by the
-generation script.
+---
 
-## Example Output
+## Current Limitations
 
-prpmpt : The sun is bright
+Although the model successfully learns recognizable language patterns, it has several limitations:
 
-The sun is bright lips of his life,
-But shall said like a country in the least,
-Ere a king the embroke of their season's sea,
-To day the claughter for their offices of death.
-I say the dereath of did black and loves to hear
-Against the charged from that for where short:
-My brother dishonour hearts from that woold of him;
-Doth be, am bagking back, when some for hither,
-Someting that the malicy, look that men,
-What labide we wark the man, how my bloods
-Where to straight these is the easters arted of?
+- Limited model capacity compared with modern LLMs.
+- Restricted vocabulary size.
+- Limited context window.
+- Inconsistent semantic coherence in longer generations.
+- Occasional repetition and loss of contextual consistency.
 
-## Limitations and Future Improvements
+These limitations provide opportunities for further experimentation and improvement.
 
--   Character-level tokenization is simple, but it is less efficient
-    than subword tokenization.
--   Generated text can be repetitive, inconsistent, or grammatically
-    incorrect.
--   The model may overfit the training corpus.
--   Training quality depends on the dataset, model configuration, and
-    training duration.
+## Future Improvements
 
-Potential improvements:
+- Experiment with larger BPE vocabularies.
+- Explore larger and more diverse training datasets.
+- Investigate architectural improvements.
+- Experiment with different context lengths and embedding dimensions.
+- Improve generation quality and sampling strategies.
+- Explore model quantization and inference optimization.
+- Implement more comprehensive evaluation metrics.
 
--   Experiment with dropout and weight decay.
--   Save the checkpoint with the best validation loss.
--   Add top-k or top-p sampling.
--   Compare different context lengths and model sizes.
--   Track training and validation loss over time.
--   Explore subword tokenization.
-
-## Technologies
-
--   Python
--   PyTorch
+---
 
 ## Acknowledgements
 
-This project was developed as a learning exercise to understand and
-implement the fundamentals of GPT-style language models and Transformer
-architectures. If parts of the implementation were adapted from
-tutorials or other learning resources, credit those resources here.
+This project was developed as a hands-on exploration of Transformer architectures and modern language modeling techniques.
+
+The implementation was inspired by the original Transformer architecture and the GPT family of autoregressive language models.
+
+**Built with PyTorch, curiosity and a lot of experimentation.**
